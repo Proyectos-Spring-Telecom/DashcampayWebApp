@@ -29,7 +29,10 @@
       </div>
 
       <h3 id="am-title" class="am-title">{{ state?.title }}</h3>
-      <p id="am-msg" class="am-msg" [innerHTML]="state?.message"></p>
+      <!-- H-69: el mensaje se sanea explícitamente en el componente (safeMessage,
+           DomSanitizer.sanitize SecurityContext.HTML). Conserva <strong>/<br>/<div>
+           y elimina scripts/eventos; con {{ }} se mostraban las etiquetas como texto. -->
+      <div id="am-msg" class="am-msg" [innerHTML]="safeMessage"></div>
 
       <div *ngIf="state?.inputEnabled" class="am-field">
         <label class="am-field__label">{{ state?.inputLabel }}</label>

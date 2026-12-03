@@ -5,6 +5,7 @@ import { AlertsService } from 'src/app/pages/pages/modal/alerts.service';
 import { DispositivosService } from 'src/app/pages/services/dispositivos.service';
 import { MonederosServices } from 'src/app/pages/services/monederos.service';
 import { TransaccionesService } from 'src/app/pages/services/transacciones.service';
+import { loadGoogleMaps as cargarGoogleMaps } from 'src/app/core/security/load-google-maps';
 
 @Component({
   selector: 'vex-agregar-transaccion',
@@ -218,25 +219,10 @@ export class AgregarTransaccionComponent implements OnInit {
     return Number.isFinite(n) ? Number(n.toFixed(6)) : null;
   }
 
-  private loadGoogleMaps(apiKey: string): Promise<void> {
-    const w = window as any;
-    if (w.google && w.google.maps) return Promise.resolve();
+  private loadGoogleMaps(_apiKey: string): Promise<void> {
 
-    return new Promise((resolve, reject) => {
-      const scriptId = 'gmaps-sdk';
-      if (document.getElementById(scriptId)) {
-        (document.getElementById(scriptId) as HTMLScriptElement).addEventListener('load', () => resolve());
-        return;
-      }
-      const script = document.createElement('script');
-      script.id = scriptId;
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
-      script.async = true;
-      script.defer = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('No se pudo cargar Google Maps'));
-      document.head.appendChild(script);
-    });
+    return cargarGoogleMaps();
+
   }
 
   async agregar() {

@@ -1,3 +1,4 @@
+import { loadGoogleMaps } from 'src/app/core/security/load-google-maps';
 import { Component, DestroyRef, inject, OnInit, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, UntypedFormControl } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -7,6 +8,7 @@ import CustomStore from 'devextreme/data/custom_store';
 import { lastValueFrom } from 'rxjs';
 import { AlertsService } from 'src/app/pages/pages/modal/alerts.service';
 import { TransaccionesService } from 'src/app/pages/services/transacciones.service';
+import { mensajeRangoFechas } from 'src/app/core/utils/rango-fechas';
 
 @Component({
   selector: 'vex-lista-transacciones',
@@ -176,7 +178,10 @@ export class ListaTransaccionesComponent implements OnInit {
     const lngStr = (lngInicial != null && lngInicial !== '') ? String(lngInicial) : ((lngFinal != null && lngFinal !== '') ? String(lngFinal) : '');
 
     const tipoRaw = (raw?.tipoTransaccion ?? raw?.tipo ?? '').toString();
-    const tipoUI = tipoRaw === 'RECARGA' ? 'Recarga' : tipoRaw === 'DEBITO' ? 'Débito' : (tipoRaw || null);
+    const tipoUI = tipoRaw === 'RECARGA' ? 'Recarga'
+      : tipoRaw === 'DEBITO' ? 'Débito'
+      : tipoRaw === 'RECHAZADO' ? 'Rechazado (no cobrado)'
+      : (tipoRaw || null);
 
     const fechaISO = raw?.fechaHora ?? raw?.FechaHora ?? null;
     const fecha = fechaISO ? new Date(fechaISO) : null;
@@ -215,16 +220,9 @@ export class ListaTransaccionesComponent implements OnInit {
   }
 
   private waitForGoogleMaps(): Promise<void> {
-    if ((window as any).google?.maps) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const start = Date.now();
-      const tick = () => {
-        if ((window as any).google?.maps) return resolve();
-        if (Date.now() - start > 8000) return reject('Google Maps no cargó');
-        requestAnimationFrame(tick);
-      };
-      tick();
-    });
+
+    return loadGoogleMaps();
+
   }
 
   private initializeMap(lat: string, lng: string): void {
@@ -286,7 +284,7 @@ export class ListaTransaccionesComponent implements OnInit {
       load: async (loadOptions: any) => {
         this.loading = true;
 
-        const take = Number(loadOptions?.take) || this.pageSize || 10;
+        const take = Math.min(Number(loadOptions?.take) || this.pageSize || 10, 100);
         const skip = Number(loadOptions?.skip) || 0;
         const page = Math.floor(skip / take) + 1;
 
@@ -296,6 +294,18 @@ export class ListaTransaccionesComponent implements OnInit {
           fechaInicio: this.fechaInicioFiltro,
           fechaFin: this.fechaFinFiltro
         };
+        const rango = mensajeRangoFechas(this.fechaInicioFiltro, this.fechaFinFiltro);
+        if (rango) {
+          this.loading = false;
+          this.alerts.open({
+            type: 'warning',
+            title: 'Rango de fechas',
+            message: rango,
+            confirmText: 'Aceptar',
+            backdropClose: false,
+          });
+          return { data: [], totalCount: 0 };
+        }
 
         try {
           const resp: any = await lastValueFrom(
@@ -345,7 +355,7 @@ export class ListaTransaccionesComponent implements OnInit {
           };
         } catch (error) {
           this.loading = false;
-          console.error('[TRANSACCIONES] Error:', error);
+          console.error('[TRANSACCIONES] Error:');
           return { data: [], totalCount: 0 };
         }
       }
